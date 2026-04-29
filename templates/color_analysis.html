@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block content %}
+
+<div class="container mt-5 text-center">
+
+    <h1>🎨 Tryvion Colour Analyzer</h1>
+    <p class="text-muted">Upload your image and get personalized fashion color recommendations</p>
+
+    <div class="card p-4 mx-auto" style="max-width:500px; border-radius:15px;">
+
+        <input type="file" id="imageInput" class="form-control mb-3" accept="image/*">
+
+        <img id="previewImage" class="img-fluid mb-3" style="display:none; border-radius:10px;">
+
+        <button onclick="analyzeImage()" class="btn btn-dark btn-block">Analyze Fashion</button>
+
+        <div id="loading" class="mt-3 text-danger" style="display:none;">
+            Analyzing image...
+        </div>
+
+        <div id="result" class="mt-4" style="display:none;">
+            <h4>Analysis Result</h4>
+
+            <p><strong>Skin Tone:</strong> <span id="skinTone"></span></p>
+            <p><strong>Skin Hex:</strong> <span id="skinHex"></span></p>
+            <p><strong>Confidence:</strong> <span id="confidence"></span></p>
+            <p><strong>RGB:</strong> <span id="averageRgb"></span></p>
+
+            <h5 class="mt-3">Recommended Colors</h5>
+            <div id="colorCards" class="d-flex flex-wrap justify-content-center"></div>
+        </div>
+
+        <div id="errorBox" class="text-danger mt-3" style="display:none;"></div>
+
+    </div>
+</div>
+
+<script>
+const imageInput = document.getElementById("imageInput");
+const previewImage = document.getElementById("previewImage");
+
+imageInput.addEventListener("change", function () {
+    const file = this.files[0];
+    if (file) {
+        previewImage.src = URL.createObjectURL(file);
+        previewImage.style.display = "block";
+    }
+});
+
+async function analyzeImage() {
+    const file = imageInput.files[0];
+    const loading = document.getElementById("loading");
+    const resultBox = document.getElementById("result");
+    const errorBox = document.getElementById("errorBox");
+
+    resultBox.style.display = "none";
+    errorBox.style.display = "none";
+
+    if (!file) {
+        errorBox.innerText = "Please upload an image first.";
+        errorBox.style.display = "block";
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    loading.style.display = "block";
+
+    try {
+        const response = await fetch("http://127.0.0.1:8001/analyze-fashion/", {
+            method: "POST",
+            body: formData
+        });
+
+        const data = await response.json();
+        loading.style.display = "none";
+
+        if (!response.ok) {
+            errorBox.innerText = data.detail || "Something went wrong.";
+            errorBox.style.display = "block";
+            return;
+        }
+
+        document.getElementById("skinTone").innerText = data.skin_tone;
+        document.getElementById("skinHex").innerText = data.skin_hex;
+        document.getElementById("confidence").innerText = data.face_confidence;
+        document.getElementById("averageRgb").innerText = data.average_rgb.join(", ");
+
+        const colorCards = document.getElementById("colorCards");
+        colorCards.innerHTML = "";
+
+        data.recommended_colors.forEach(color => {
+            const div = document.createElement("div");
+            div.style.margin = "10px";
+            div.innerHTML = `
+                <div style="width:60px;height:60px;border-radius:10px;background:${color.hex};"></div>
+                <small>${color.name}</small>
+            `;
+            colorCards.appendChild(div);
+        });
+
+        resultBox.style.display = "block";
+
+    } catch (error) {
+        loading.style.display = "none";
+        errorBox.innerText = "Error connecting to server.";
+        errorBox.style.display = "block";
+    }
+}
+</script>
+
+{% endblock %}

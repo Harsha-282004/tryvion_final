@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block content %}
+
+<div class="container text-center mt-5">
+
+    <h1 class="mb-4">👗 Virtual Try-On</h1>
+
+    <div class="card p-4 mx-auto" style="max-width: 450px; border-radius:15px;">
+        
+        {% csrf_token %}
+
+        <input type="file" id="imageInput" class="form-control mb-3">
+
+        <img id="preview" class="img-fluid mb-3" style="display:none; border-radius:10px;">
+
+        <button onclick="upload()" class="btn btn-success btn-block">Try On</button>
+
+        <p id="loading" class="mt-3 text-danger" style="display:none;">Processing...</p>
+
+        <img id="output" class="img-fluid mt-3" style="display:none; border-radius:10px;">
+
+    </div>
+
+</div>
+
+<script>
+let selectedDress = "{{ dress }}";
+
+// Preview
+document.getElementById("imageInput").addEventListener("change", function(e){
+    let file = e.target.files[0];
+    if(file){
+        let url = URL.createObjectURL(file);
+        let preview = document.getElementById("preview");
+        preview.src = url;
+        preview.style.display = "block";
+    }
+});
+
+function upload() {
+    let fileInput = document.getElementById('imageInput');
+
+    if (!fileInput.files.length) {
+        alert("Upload image");
+        return;
+    }
+
+    let formData = new FormData();
+    formData.append("image", fileInput.files[0]);
+    formData.append("dress", selectedDress);
+
+    document.getElementById("loading").style.display = "block";
+
+    fetch("/tryon/", {
+        method: "POST",
+        headers: {
+            "X-CSRFToken": getCookie('csrftoken')
+        },
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+        document.getElementById("loading").style.display = "none";
+
+        if (data.error) {
+            alert(data.error);
+            return;
+        }
+
+        let outputImg = document.getElementById("output");
+        outputImg.src = data.output_image;
+        outputImg.style.display = "block";
+    })
+    .catch(err => {
+        console.error(err);
+        document.getElementById("loading").style.display = "none";
+    });
+}
+
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        let cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            let cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+</script>
+
+{% endblock %}
